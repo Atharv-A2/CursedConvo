@@ -420,7 +420,7 @@
         <div id="connection-status" role="status" hidden>Reconnecting…</div>
         <div id="chat-log"></div>
         <div id="chat-input-container">
-            <input type="text" id="chat-input" placeholder="Type your message..." onkeypress="handleKeyPress(event)">
+            <input type="text" id="chat-input" placeholder="Type your message..." maxlength="2000" onkeypress="handleKeyPress(event)">
             <button id="send-button" onclick="sendMessage()">Shoot</button>
         </div>
     </div>
@@ -446,6 +446,7 @@
         let joined = false;         // True once the server has let us in
         let disconnectedAt = null;  // When the current outage began
         let reconnectDelay = 1000;
+        let lastMessageId = 0;      // Newest message shown, used to catch up after an outage
 
         // Function to choose a random color in hex format
         function getRandomColor() {
@@ -500,12 +501,13 @@
         }
 
         function connectChat() {
-            socket = new WebSocket(`${wsBase}/ws/chat/${encodeURIComponent(username)}/`);
+            const catchUp = joined ? `?after=${lastMessageId}` : '';
+            socket = new WebSocket(`${wsBase}/ws/chat/${encodeURIComponent(username)}/${catchUp}`);
 
             socket.onmessage = function (e) {
                 const data = JSON.parse(e.data);
                 if (data.type === 'joined') {
-                    onJoined();
+                    onJoined(data.messages);
                 } else {
                     addMessage(data);
                 }
@@ -544,8 +546,14 @@
             };
         }
 
-        function onJoined() {
+        function onJoined(messages) {
+            if (!joined) {
+                // A fresh join starts from the server's recent history
+                document.getElementById('chat-log').replaceChildren();
+                lastMessageId = 0;
+            }
             joined = true;
+            messages.forEach(addMessage);
             disconnectedAt = null;
             reconnectDelay = 1000;
             document.getElementById('username-popup').style.display = 'none';
@@ -563,7 +571,26 @@
             return element;
         }
 
+        // Show a time in the viewer's own timezone, with the day if it isn't today
+        function formatTimestamp(timestamp) {
+            const date = new Date(timestamp);
+            const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            const today = new Date();
+            const yesterday = new Date();
+            yesterday.setDate(today.getDate() - 1);
+
+            if (date.toDateString() === today.toDateString()) return time;
+            if (date.toDateString() === yesterday.toDateString()) return `Yesterday ${time}`;
+
+            const options = { day: 'numeric', month: 'short' };
+            if (date.getFullYear() !== today.getFullYear()) options.year = 'numeric';
+            return `${date.toLocaleDateString([], options)}, ${time}`;
+        }
+
         function addMessage(data) {
+            if (data.id <= lastMessageId) return; // Already shown
+            lastMessageId = data.id;
+
             const chatLog = document.getElementById('chat-log');
             const isOwn = data.sender === username;
             // Don't pull people down if they have scrolled up to read older messages
@@ -577,7 +604,7 @@
             const header = createElement('div', 'message-header', '');
             const sender = createElement('strong', '', isOwn ? 'You' : data.sender);
             sender.style.color = 'white';
-            header.append(sender, createElement('span', 'timestamp', data.timestamp));
+            header.append(sender, createElement('span', 'timestamp', formatTimestamp(data.timestamp)));
 
             bubble.append(header, createElement('div', 'message-content', data.message));
             chatLog.appendChild(bubble);

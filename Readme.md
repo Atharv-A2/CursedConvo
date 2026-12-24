@@ -7,6 +7,7 @@ Welcome to **CursedConvo**, a real-time chat application built with **Django**, 
 ## **Features**
 
 - **Real-Time Chat:** Send and receive messages instantly using WebSockets.
+- **Saved History:** Messages are stored in the database, and the last 50 are shown on joining.
 - **Online Members List:** View a real-time list of users currently online.
 - **Username Validation:** Prevent duplicate usernames from joining the chat.
 - **Dark Theme:** A clean and modern dark theme with a responsive design for Phones too.
@@ -149,7 +150,6 @@ CursedConvo/
 
 ## **Future Enhancements**
 
-- **Message Persistence:** Store chat history in a database.
 - **Private Messaging:** Allow users to send private messages to each other.
 - **User Roles:** Implement roles like admin, moderator, and user.
 - **Kick-out Feature:** Malicious User can be Kicked out by the Admin or Moderator.
