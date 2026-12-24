@@ -1,20 +1,28 @@
-import json, logging
+import json
 from datetime import datetime
 from channels.generic.websocket import AsyncWebsocketConsumer
 
 online_users = set()
 
+USERNAME_TAKEN = 4001  # WebSocket close code, also used in chat_room.html
+
 class ChatConsumer(AsyncWebsocketConsumer):
+
+    joined = False
 
     async def connect(self):
         self.username = self.scope['url_route']['kwargs']['username']
 
         #handles the same username error
         if self.username in online_users:
-            raise Exception("Retry with a New User\n")
-        
+            # Browsers only see the close code if the connection was accepted first
+            await self.accept()
+            await self.close(code=USERNAME_TAKEN)
+            return
+
         #Otherwise it adds the new user to the online_users set
         online_users.add(self.username)
+        self.joined = True
         self.room_name = "global_chat"
         self.room_group_name = f"chat_{self.room_name}"
 
@@ -23,23 +31,24 @@ class ChatConsumer(AsyncWebsocketConsumer):
             self.channel_name
         )
         await self.accept()
+        await self.send(text_data=json.dumps({"type": "joined"}))
         await self.notify_online_users()
 
     
     async def disconnect(self, close_code):
-        try:
-            if hasattr(self, 'username') and self.username in online_users:
-                online_users.discard(self.username)
-                await self.channel_layer.group_discard(
-                    self.room_group_name,
-                    self.channel_name
-                )
-                await self.notify_online_users()
+        # A rejected duplicate must not remove the real user's name
+        if self.joined:
+            self.joined = False
+            online_users.discard(self.username)
+            await self.channel_layer.group_discard(
+                self.room_group_name,
+                self.channel_name
+            )
+            await self.notify_online_users()
 
-        except AttributeError:
-            logging.error("\nRefresh and Try Again with a New Username!!\n")
-
-    async def receive(self, text_data):
+    async def receive(self, text_data=None, bytes_data=None):
+        if not self.joined or not text_data:
+            return
 
         timestamp = datetime.now().strftime("%D %I:%M %p")
 

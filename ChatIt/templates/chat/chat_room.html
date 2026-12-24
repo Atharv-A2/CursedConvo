@@ -50,6 +50,8 @@
             padding: 10px;
             margin-bottom: 20px;
             box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-direction: column;
         }
 
         /* Chat Log Messages - Message Bubbles */
@@ -93,13 +95,22 @@
             padding: 10px;
             margin-bottom: 10px;
             max-width: 50%;
-            word-wrap: break-word;
+            overflow-wrap: anywhere;
+            align-self: flex-start; /* Other people's messages on the left */
+            border-bottom-left-radius: 0;
+        }
+
+        .message-bubble.own {
+            align-self: flex-end; /* Your messages on the right */
+            border-bottom-left-radius: 8px;
+            border-bottom-right-radius: 0;
         }
 
         .message-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 12px;
             margin-bottom: 5px;
         }
 
@@ -129,6 +140,19 @@
             background-color: #011b94;
         }
 
+        /* Connection Status */
+        #connection-status {
+            background-color: #9e6a03;
+            border-radius: 8px;
+            padding: 8px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        #connection-status[hidden] {
+            display: none;
+        }
+
         /* Online Members Panel */
         #online-members-panel {
             width: 250px;
@@ -147,6 +171,9 @@
         }
 
         #online-members-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             font-size: 18px;
             font-weight: bold;
             margin-bottom: 20px;
@@ -175,17 +202,28 @@
 
         /* Sidebar Toggle Button */
         #sidebar-toggle {
-            display: none; /* Hidden by default */
-            position: fixed;
-            top: 40px;
-            right: 10px;
+            display: none; /* Only shown on small screens */
             background-color: #193097;
             border: none;
             border-radius: 8px;
             padding: 10px 15px;
             color: #ffffff;
             cursor: pointer;
-            z-index: 1001;
+        }
+
+        #header-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        #sidebar-close {
+            display: none; /* Only shown on small screens */
+            background: none;
+            border: none;
+            color: #ffffff;
+            font-size: 20px;
+            padding: 4px 10px;
+            cursor: pointer;
         }
 
         #sidebar-toggle:hover {
@@ -234,6 +272,20 @@
             background-color: #011b94;
         }
 
+        #username-popup button:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        #username-error {
+            color: #ff7b72;
+            margin: 0 0 10px;
+        }
+
+        #username-error:empty {
+            display: none;
+        }
+
         /* Responsive Design */
         @media (max-width: 768px) {
             /* Adjust layout for tablets and smaller screens */
@@ -244,6 +296,8 @@
 
             #chat-container {
                 width: 100%;
+                box-sizing: border-box;
+                min-height: 0; /* Keep the page fixed so the chat log itself scrolls */
                 padding: 10px;
                 margin-bottom: 0;
             }
@@ -268,10 +322,10 @@
                 padding: 8px 15px;
             }
 
-            /* Show the sidebar toggle button on mobile */
-            #sidebar-toggle {
+            /* Show the sidebar open and close buttons on mobile */
+            #sidebar-toggle,
+            #sidebar-close {
                 display: block;
-                margin-top: 10px;
             }
 
             /* Adjust online members panel for mobile */
@@ -348,17 +402,22 @@
     <!-- Username Popup -->
     <div id="username-popup">
         <h2>Welcome to CursedConvo</h2>
-        <input type="text" id="username-input" placeholder="Enter your username" onkeypress="handleKeyPress(event)">
-        <button onclick="joinChat()">Join Chat</button>
+        <input type="text" id="username-input" placeholder="Enter your username" onkeypress="handleUsernameKeyPress(event)">
+        <p id="username-error" role="alert"></p>
+        <button id="join-button" onclick="joinChat()">Join Chat</button>
     </div>
 
     <!-- Chat Container -->
     <div id="chat-container">
         <div id="chat-header">CursedConvo
-            <button id="logout-button" onclick="logout()" style="float:right; background-color: #ff4d4d; border: none; border-radius: 8px; padding: 10px 20px; color: white; cursor: pointer;">
-                Logout
-            </button>
+            <div id="header-buttons">
+                <button id="sidebar-toggle" onclick="toggleSidebar()">☰ Online</button>
+                <button id="logout-button" onclick="logout()" style="background-color: #ff4d4d; border: none; border-radius: 8px; padding: 10px 20px; color: white; cursor: pointer;">
+                    Logout
+                </button>
+            </div>
         </div>
+        <div id="connection-status" role="status" hidden>Reconnecting…</div>
         <div id="chat-log"></div>
         <div id="chat-input-container">
             <input type="text" id="chat-input" placeholder="Type your message..." onkeypress="handleKeyPress(event)">
@@ -368,18 +427,25 @@
 
     <!-- Online Members Panel -->
     <div id="online-members-panel">
-        <div id="online-members-header">Online Members</div>
+        <div id="online-members-header">
+            Online Members
+            <button id="sidebar-close" onclick="toggleSidebar()" aria-label="Close online members">✕</button>
+        </div>
         <ul id="online-members-list"></ul>
     </div>
-
-    <!-- Sidebar Toggle Button -->
-    <button id="sidebar-toggle" onclick="toggleSidebar()">☰ Online</button>
 
     <script>
         let username = null;
         let socket = null;
         let onlineMembersSocket = null;
         let userColors = {}; // Store each user's random color
+
+        const USERNAME_TAKEN = 4001; // Close code sent by ChatConsumer
+        const GHOST_TIMEOUT = 90000; // How long the server may hold our name after a dropped connection
+        const wsBase = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}`;
+        let joined = false;         // True once the server has let us in
+        let disconnectedAt = null;  // When the current outage began
+        let reconnectDelay = 1000;
 
         // Function to choose a random color in hex format
         function getRandomColor() {
@@ -407,86 +473,149 @@
 
         // Function to join the chat
         function joinChat() {
-            username = document.getElementById('username-input').value.trim();
-            if (username) {
-                // Hide the popup
-                document.getElementById('username-popup').style.display = 'none';
-
-                // Connect to WebSocket for chat
-                socket = new WebSocket(`ws://${window.location.host}/ws/chat/${username}/`);
-
-                // Assign a random color for this user
-                userColors[username] = getRandomColor();
-                
-                // Handle incoming chat messages
-                socket.onmessage = function (e) {
-                    const data = JSON.parse(e.data);
-                    const chatLog = document.getElementById('chat-log');
-
-                    // Apply the user's color to their message bubble
-                    const userColor = userColors[data.sender] || getRandomColor();
-                    userColors[data.sender] = userColor; // Save the color for this user
-
-                    // Create a message bubble with the sender, message, and timestamp
-                    const messageElement = document.createElement('div');
-                    messageElement.classList.add('message-bubble');
-
-                    // Add background color to the message bubble
-                    messageElement.style.backgroundColor = userColor;
-
-                    messageElement.innerHTML = `
-                        <div class="message-header">
-                            <strong style="color: white;">${data.sender}</strong>
-                            <span class="timestamp">${data.timestamp}</span>
-                        </div>
-                        <div class="message-content">${data.message}</div>
-                    `;
-                    chatLog.appendChild(messageElement);
-
-                    if (window.innerWidth > 768) {
-                        chatLog.scrollTop = chatLog.scrollHeight; // Auto-scroll to the bottom
-                    }
-                };
-                
-                // Handle WebSocket connection errors
-                socket.onerror = function (error) {
-                    alert('Username is already taken. Try with different Username!');
-                    location.reload();
-                };
-
-                // Handle WebSocket connection close
-                socket.onclose = function (event) {
-                    if (event.code === 4000) {
-                        alert('Connection Error Occured. Please Refresh and Try Again!!');
-                    }
-                };
-                
-                // Connect to WebSocket for online members
-                onlineMembersSocket = new WebSocket(`ws://${window.location.host}/ws/online/`);
-
-                // Handle incoming online members updates
-                onlineMembersSocket.onmessage = function (e) {
-                    const users = JSON.parse(e.data).users;
-                    const userList = document.getElementById('online-members-list');
-                    userList.innerHTML = users.map(user => `
-                        <li>
-                            <svg fill="none" width="20" height="20" style="vertical-align: middle; margin-right: 10px;" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="w-5 h-5" viewBox="0 0 24 24">
-                                <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"></path>
-                                <circle cx="12" cy="7" r="4"></circle>
-                            </svg>
-                            ${user}
-                        </li>
-                    `).join('');
-                };
-            } else {
-                alert('Please enter a valid username.');
+            const name = document.getElementById('username-input').value.trim();
+            if (!/^[\p{L}\p{N}_]+$/u.test(name)) {
+                showUsernameError('Use only letters, numbers and underscores.');
+                return;
             }
+            username = name;
+            showUsernameError('');
+            document.getElementById('join-button').disabled = true;
+            connectChat();
+        }
+
+        function showUsernameError(message) {
+            document.getElementById('username-error').textContent = message;
+            document.getElementById('join-button').disabled = false;
+        }
+
+        // Return to the username popup with an explanation
+        function returnToPopup(message) {
+            joined = false;
+            disconnectedAt = null;
+            username = null;
+            document.getElementById('connection-status').hidden = true;
+            document.getElementById('username-popup').style.display = 'block';
+            showUsernameError(message);
+        }
+
+        function connectChat() {
+            socket = new WebSocket(`${wsBase}/ws/chat/${encodeURIComponent(username)}/`);
+
+            socket.onmessage = function (e) {
+                const data = JSON.parse(e.data);
+                if (data.type === 'joined') {
+                    onJoined();
+                } else {
+                    addMessage(data);
+                }
+            };
+
+            socket.onclose = function (event) {
+                if (username === null) return; // Logged out
+
+                if (onlineMembersSocket) {
+                    onlineMembersSocket.onclose = null;
+                    onlineMembersSocket.close();
+                    onlineMembersSocket = null;
+                }
+
+                const taken = event.code === USERNAME_TAKEN;
+                if (!joined) {
+                    returnToPopup(taken
+                        ? 'Username is already taken. Try a different one.'
+                        : 'Could not connect to the server. Please try again.');
+                    return;
+                }
+
+                // After a dropped connection the server can briefly still hold our
+                // name, so only treat it as taken once that has had time to clear.
+                disconnectedAt = disconnectedAt || Date.now();
+                if (taken && Date.now() - disconnectedAt > GHOST_TIMEOUT) {
+                    returnToPopup('Your username was taken while you were disconnected.');
+                    return;
+                }
+
+                document.getElementById('connection-status').hidden = false;
+                setTimeout(function () {
+                    if (username !== null) connectChat();
+                }, reconnectDelay);
+                reconnectDelay = Math.min(reconnectDelay * 2, 10000);
+            };
+        }
+
+        function onJoined() {
+            joined = true;
+            disconnectedAt = null;
+            reconnectDelay = 1000;
+            document.getElementById('username-popup').style.display = 'none';
+            document.getElementById('connection-status').hidden = true;
+            document.getElementById('join-button').disabled = false;
+            document.getElementById('chat-input').focus();
+            connectOnlineMembers();
+        }
+
+        // Always use textContent for user-supplied text, never innerHTML
+        function createElement(tag, className, text) {
+            const element = document.createElement(tag);
+            element.className = className;
+            element.textContent = text;
+            return element;
+        }
+
+        function addMessage(data) {
+            const chatLog = document.getElementById('chat-log');
+            const isOwn = data.sender === username;
+            // Don't pull people down if they have scrolled up to read older messages
+            const nearBottom = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 100;
+
+            userColors[data.sender] = userColors[data.sender] || getRandomColor();
+
+            const bubble = createElement('div', isOwn ? 'message-bubble own' : 'message-bubble', '');
+            bubble.style.backgroundColor = userColors[data.sender];
+
+            const header = createElement('div', 'message-header', '');
+            const sender = createElement('strong', '', isOwn ? 'You' : data.sender);
+            sender.style.color = 'white';
+            header.append(sender, createElement('span', 'timestamp', data.timestamp));
+
+            bubble.append(header, createElement('div', 'message-content', data.message));
+            chatLog.appendChild(bubble);
+
+            if (isOwn || nearBottom) {
+                chatLog.scrollTop = chatLog.scrollHeight;
+            }
+        }
+
+        function connectOnlineMembers() {
+            onlineMembersSocket = new WebSocket(`${wsBase}/ws/online/`);
+
+            onlineMembersSocket.onmessage = function (e) {
+                const userList = document.getElementById('online-members-list');
+                userList.replaceChildren(...JSON.parse(e.data).users.map(function (user) {
+                    const item = document.createElement('li');
+                    item.innerHTML = `
+                        <svg fill="none" width="20" height="20" style="vertical-align: middle; margin-right: 10px;" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>`;
+                    item.append(user);
+                    return item;
+                }));
+            };
+
+            // If only this socket drops, reopen it while the chat is still connected
+            onlineMembersSocket.onclose = function () {
+                setTimeout(function () {
+                    if (username !== null && socket.readyState === WebSocket.OPEN) connectOnlineMembers();
+                }, 2000);
+            };
         }
 
         // Function to send a message
         function sendMessage() {
             const input = document.getElementById('chat-input');
-            if (socket && input.value.trim()) {
+            if (joined && socket.readyState === WebSocket.OPEN && input.value.trim()) {
                 socket.send(input.value.trim());
                 input.value = '';
             }
@@ -499,8 +628,15 @@
             }
         }
 
+        function handleUsernameKeyPress(event) {
+            if (event.key === 'Enter' && !document.getElementById('join-button').disabled) {
+                joinChat();
+            }
+        }
+
         // Logout Function
         function logout() {
+            username = null; // Tells the close handlers not to reconnect
             if (socket) {
                 socket.close(); // Close the WebSocket connection
             }
@@ -511,7 +647,6 @@
             document.getElementById('username-popup').style.display = 'block';
             document.getElementById('chat-container').style.display = 'none';
             document.getElementById('online-members-panel').style.display = 'none';
-            username = null;
 
             setTimeout(function() {
                 location.reload();     // Refresh the page after a brief delay of 500ms
