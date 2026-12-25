@@ -92,7 +92,24 @@ class ChatConsumer(AsyncWebsocketConsumer):
         return history
 
     async def receive(self, text_data=None, bytes_data=None):
-        if not self.joined or not text_data or len(text_data) > Message.MAX_LENGTH:
+        """Expects {"type": "message", "text": "..."} or {"type": "typing"}."""
+        try:
+            data = json.loads(text_data or "")
+        except ValueError:
+            return
+        if not self.joined or not isinstance(data, dict):
+            return
+
+        if data.get("type") == "typing":
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {"type": "chat_typing", "user": self.username}
+            )
+        elif data.get("type") == "message":
+            await self.save_and_send(data.get("text"))
+
+    async def save_and_send(self, text):
+        if not isinstance(text, str) or not text.strip() or len(text) > Message.MAX_LENGTH:
             return
 
         # Each message restarts the room's 24 hours, unless they have already run out
@@ -101,7 +118,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return
 
         message = await Message.objects.acreate(
-            room=self.room, sender=self.username, content=text_data
+            room=self.room, sender=self.username, content=text
         )
         await self.channel_layer.group_send(
             self.room_group_name,
@@ -113,6 +130,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     async def chat_message(self, event):
         await self.send(text_data=json.dumps(event["message"]))
+
+    async def chat_typing(self, event):
+        await self.send(text_data=json.dumps({"type": "typing", "user": event["user"]}))
 
     async def notify_online_users(self):
         await self.channel_layer.group_send(

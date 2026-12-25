@@ -12,10 +12,11 @@ Welcome to **CursedConvo**, a real-time chat application built with **Django**, 
 - **Saved History:** The last 50 messages in a room are shown on joining.
 - **Online Members List:** View a real-time list of users currently online.
 - **Username Validation:** Prevent duplicate usernames from joining the chat.
-- **Dark Theme:** A clean and modern dark theme with a responsive design for Phones too.
+- **Candlelit Dark Theme:** Each room's candle burns down over 24 hours and every message relights it. Works on phones too.
+- **Typing and Presence:** See who is typing, and when people join or leave.
 - **Message Timestamps:** Each message includes the date and time it was sent.
-- **Multicolored Bubble:** For clear distinction between users, different color is assigned.
-- **Emoji Support:** All types of Emoji are supported into the Chat Text.
+- **User Colors:** Each name gets its own avatar color, the same on everyone's screen.
+- **Emoji Support:** Type any emoji, or choose one from the built-in picker.
 
 ---
 

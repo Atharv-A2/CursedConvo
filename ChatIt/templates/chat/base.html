@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{% block title %}CursedConvo{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#15101b">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1c5 6 5 8 5 10a5 5 0 0 1-10 0c0-2 0-4 5-10z' fill='%23ff9d4d'/%3E%3Crect x='10' y='17' width='12' height='14' rx='2' fill='%23efe4d2'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Grenze+Gotisch:wght@500;700&display=swap">
+    <style>
+        :root {
+            --night: #15101b;      /* Page background */
+            --shade: #1d1725;      /* Header, side panel */
+            --raised: #2a2235;     /* Bubbles, inputs */
+            --line: #3a3047;
+            --bone: #f1e8da;       /* Main text */
+            --dust: #ab9fb6;       /* Secondary text */
+            --ember: #ff9d4d;      /* Flame, main actions, your messages */
+            --ember-deep: #f0812b;
+            --blood: #ff8178;      /* Errors */
+            --ink: #26130a;        /* Text on ember */
+            --display: 'Grenze Gotisch', 'Palatino Linotype', Georgia, serif;
+            --body: 'Figtree', system-ui, 'Segoe UI', sans-serif;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--night);
+            color: var(--bone);
+            font-family: var(--body);
+            line-height: 1.5;
+        }
+
+        button, input {
+            font: inherit;
+            color: inherit;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--ember);
+            outline-offset: 2px;
+        }
+
+        .field {
+            width: 100%;
+            min-width: 0;
+            height: 48px;
+            padding: 0 16px;
+            font-size: 16px; /* Smaller makes iPhones zoom in on focus */
+            background-color: var(--raised);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            transition: border-color 0.15s;
+        }
+
+        .field::placeholder {
+            color: var(--dust);
+        }
+
+        .field:focus {
+            outline: none;
+            border-color: var(--ember);
+        }
+
+        .button {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            height: 48px;
+            padding: 0 20px;
+            font-weight: 600;
+            white-space: nowrap;
+            border-radius: 12px;
+            background-color: var(--raised);
+            transition: background-color 0.15s, transform 0.1s;
+        }
+
+        .button:hover {
+            background-color: var(--line);
+        }
+
+        .button:active {
+            transform: scale(0.97);
+        }
+
+        .button.primary {
+            background-color: var(--ember);
+            color: var(--ink);
+        }
+
+        .button.primary:hover {
+            background-color: var(--ember-deep);
+        }
+
+        .button:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        .error {
+            color: var(--blood);
+        }
+
+        /* The candle. Sized with font-size; --life runs from 1 (new) to 0 (burnt out) */
+        .candle {
+            --life: 1;
+            --lean: 0deg;
+            flex: none;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            width: 4em;
+            height: 9em;
+        }
+
+        .candle .flame {
+            width: 1.1em;
+            height: 2em;
+            margin-bottom: -0.35em;
+            z-index: 1;
+            transform: rotate(var(--lean));
+            transform-origin: 50% 90%;
+            transition: transform 0.25s ease-out, opacity 0.25s;
+        }
+
+        .candle .flame::before {
+            content: '';
+            display: block;
+            height: 100%;
+            border-radius: 50% 50% 50% 50% / 72% 72% 28% 28%;
+            background: radial-gradient(ellipse at 50% 78%, #fff6dc 0 18%, #ffd27a 42%, var(--ember) 72%, #e5602a);
+            box-shadow: 0 0 1.2em 0.2em rgba(255, 157, 77, 0.45);
+            transform-origin: 50% 100%;
+            animation: flicker 2.6s ease-in-out infinite;
+        }
+
+        .candle .wick {
+            width: 0.14em;
+            height: 0.6em;
+            background-color: #4a3a35;
+        }
+
+        .candle .wax {
+            width: 2em;
+            height: calc(0.7em + 4.6em * var(--life));
+            border-radius: 0.35em 0.35em 0 0;
+            background: linear-gradient(#ffdcae, #efe4d2 28%, #cbbba6);
+            transition: height 0.8s ease;
+        }
+
+        .candle .dish {
+            width: 3.6em;
+            height: 0.6em;
+            border-radius: 0.1em 0.1em 1em 1em;
+            background-color: #6d5a49;
+        }
+
+        .candle.out .flame {
+            opacity: 0;
+        }
+
+        .candle.flare .flame::before {
+            animation: flare 0.7s ease-out;
+        }
+
+        @keyframes flicker {
+            0%, 100% { transform: scale(1) skewX(0); }
+            25% { transform: scale(0.96, 1.05) skewX(2deg); }
+            50% { transform: scale(1.03, 0.95) skewX(-2deg); }
+            75% { transform: scale(0.98, 1.03) skewX(1deg); }
+        }
+
+        @keyframes flare {
+            35% { transform: scale(1.35, 1.6); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+        {% block style %}{% endblock %}
+    </style>
+</head>
+<body>
+{% block body %}{% endblock %}
+</body>
+</html>

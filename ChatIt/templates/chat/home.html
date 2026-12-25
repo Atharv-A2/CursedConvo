@@ -1,67 +1,61 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>CursedConvo</title>
-    <link rel="icon" href="https://i.pinimg.com/474x/8a/df/ae/8adfae417bce01d1245128176f80c27f.jpg" sizes="32x32" type="image/x-icon">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <style>
+{% extends "chat/base.html" %}
+
+{% block style %}
         body {
-            font-family: 'Montserrat', sans-serif;
-            margin: 0;
             min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background-color: #0d1117;
-            color: #ffffff;
+            min-height: 100dvh;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+        }
+
+        /* Light thrown by the candle */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background: radial-gradient(circle at 72% 45%, rgba(255, 157, 77, 0.2), transparent 45%);
+            transition: opacity 0.4s;
+        }
+
+        body.dark::before {
+            opacity: 0;
         }
 
         main {
-            box-sizing: border-box;
             width: 100%;
-            max-width: 420px;
-            margin: 20px;
-            padding: 30px;
-            background-color: #2f3136;
-            border-radius: 8px;
-            text-align: center;
+            max-width: 920px;
+            display: grid;
+            grid-template-columns: minmax(0, 460px) 1fr;
+            align-items: center;
+            gap: 48px;
         }
 
         h1 {
-            margin: 0 0 10px;
+            margin: 0 0 12px;
+            font-family: var(--display);
+            font-weight: 700;
+            font-size: clamp(56px, 9vw, 88px);
+            line-height: 0.95;
         }
 
-        p {
-            color: #c9d1d9;
-            line-height: 1.5;
-            margin: 0 0 20px;
-        }
-
-        .error {
-            color: #ff7b72;
-        }
-
-        button {
-            padding: 12px 20px;
-            background-color: #193097;
-            border: none;
-            border-radius: 8px;
-            color: #ffffff;
-            font-size: 15px;
-            cursor: pointer;
-        }
-
-        button:hover {
-            background-color: #011b94;
+        .intro {
+            margin: 0 0 32px;
+            max-width: 42ch;
+            font-size: 17px;
+            color: var(--dust);
         }
 
         #create-button {
             width: 100%;
+            height: 56px;
+            font-size: 17px;
         }
 
-        .divider {
-            margin: 20px 0;
-            color: #a0a6ad;
+        .or {
+            margin: 24px 0 8px;
+            color: var(--dust);
         }
 
         #join-form {
@@ -69,39 +63,78 @@
             gap: 8px;
         }
 
-        #join-form input {
-            flex: 1;
-            min-width: 0;
-            padding: 12px;
-            border: none;
-            border-radius: 8px;
-            background-color: #40444b;
-            color: #ffffff;
-            font-size: 15px;
+        #candle-button {
+            justify-self: center;
+            padding: 16px;
+            background: none;
+            border-radius: 24px;
         }
 
-        #join-form input::placeholder {
-            color: #b9bbbe;
+        #candle-button .candle {
+            font-size: 42px;
         }
-    </style>
-</head>
-<body>
+
+        @media (max-width: 760px) {
+            main {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+
+            body::before {
+                background: radial-gradient(circle at 50% 18%, rgba(255, 157, 77, 0.2), transparent 45%);
+            }
+
+            #candle-button {
+                order: -1;
+            }
+
+            #candle-button .candle {
+                font-size: 19px;
+            }
+        }
+{% endblock %}
+
+{% block body %}
     <main>
-        <h1>CursedConvo</h1>
-        <p>Create a room, share the link and start chatting. No sign-up. Rooms disappear 24 hours after the last message.</p>
-        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+        <div>
+            <h1>CursedConvo</h1>
+            <p class="intro">Create a room, share the link and talk until the candle burns out. Every message relights it. After 24 quiet hours, the room and everything said in it are gone.</p>
+            {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
-        <form action="{% url 'create_room' %}" method="post">
-            {% csrf_token %}
-            <button id="create-button">Create room</button>
-        </form>
+            <form action="{% url 'create_room' %}" method="post">
+                {% csrf_token %}
+                <button id="create-button" class="button primary">Create room</button>
+            </form>
 
-        <div class="divider">or join one</div>
+            <p class="or">Got an invite?</p>
+            <form id="join-form" action="{% url 'join_room' %}">
+                <input class="field" type="text" name="code" placeholder="Room code or link" aria-label="Room code or invite link" autocomplete="off" autocapitalize="none" required>
+                <button class="button">Join room</button>
+            </form>
+        </div>
 
-        <form id="join-form" action="{% url 'join_room' %}">
-            <input type="text" name="code" placeholder="Room code or invite link" aria-label="Room code or invite link" autocomplete="off" autocapitalize="none" required>
-            <button>Join room</button>
-        </form>
+        <button id="candle-button" type="button" aria-label="Blow out the candle">
+            <span class="candle">{% include "chat/candle.html" %}</span>
+        </button>
     </main>
-</body>
-</html>
+
+    <script>
+        const candleButton = document.getElementById('candle-button');
+        const candle = candleButton.querySelector('.candle');
+
+        // The flame leans away from the pointer, as if from a draught
+        document.addEventListener('pointermove', function (event) {
+            const box = candle.getBoundingClientRect();
+            const dx = event.clientX - (box.left + box.width / 2);
+            const dy = event.clientY - box.top;
+            const strength = Math.max(0, 1 - Math.hypot(dx, dy) / 420);
+            candle.style.setProperty('--lean', `${-Math.sign(dx) * strength * 28}deg`);
+        });
+
+        candleButton.addEventListener('click', function () {
+            const out = candle.classList.toggle('out');
+            document.body.classList.toggle('dark', out);
+            candleButton.setAttribute('aria-label', out ? 'Light the candle' : 'Blow out the candle');
+        });
+    </script>
+{% endblock %}

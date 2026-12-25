@@ -41,7 +41,7 @@ class ChatConsumerTests(TestCase):
         for socket in (alice, bob):
             self.assertEqual(await socket.receive_json_from(), {"type": "joined", "messages": []})
 
-        await alice.send_to(text_data="hello")
+        await alice.send_json_to({"type": "message", "text": "hello"})
         for socket in (alice, bob):
             data = await socket.receive_json_from()
             self.assertEqual((data["sender"], data["message"]), ("alice", "hello"))
@@ -50,13 +50,30 @@ class ChatConsumerTests(TestCase):
         await bob.disconnect()
         self.assertEqual(online_users, {})
 
+    async def test_typing_is_shared_but_not_saved(self):
+        alice, bob = await self.join("alice"), await self.join("bob")
+        await bob.receive_json_from()
+        await alice.send_json_to({"type": "typing"})
+        self.assertEqual(await bob.receive_json_from(), {"type": "typing", "user": "alice"})
+        self.assertEqual(await Message.objects.acount(), 0)
+        await alice.disconnect()
+        await bob.disconnect()
+
+    async def test_malformed_messages_are_ignored(self):
+        alice = await self.join("alice")
+        await alice.receive_json_from()
+        for text in ("not json", "[]", "5", "{}", '{"type": "message"}', '{"type": "message", "text": 5}'):
+            await alice.send_to(text_data=text)
+        self.assertTrue(await alice.receive_nothing())
+        await alice.disconnect()
+
     async def test_rooms_are_separate(self):
         other = await Room.objects.acreate()
         alice, other_alice = await self.join("alice"), await self.join("alice", room=other)
         await alice.receive_json_from()
         await other_alice.receive_json_from()
 
-        await alice.send_to(text_data="secret")
+        await alice.send_json_to({"type": "message", "text": "secret"})
         await alice.receive_json_from()
         self.assertTrue(await other_alice.receive_nothing())
         self.assertEqual(await self.history(room=other), [])
@@ -84,8 +101,8 @@ class ChatConsumerTests(TestCase):
     async def test_sent_messages_are_saved_unless_too_long(self):
         alice = await self.join("alice")
         await alice.receive_json_from()
-        await alice.send_to(text_data="x" * (Message.MAX_LENGTH + 1))
-        await alice.send_to(text_data="hello")
+        await alice.send_json_to({"type": "message", "text": "x" * (Message.MAX_LENGTH + 1)})
+        await alice.send_json_to({"type": "message", "text": "hello"})
         self.assertEqual((await alice.receive_json_from())["message"], "hello")
         await alice.disconnect()
         self.assertEqual([m["message"] for m in await self.history()], ["hello"])
@@ -94,7 +111,7 @@ class ChatConsumerTests(TestCase):
         before = self.room.last_activity
         alice = await self.join("alice")
         await alice.receive_json_from()
-        await alice.send_to(text_data="hello")
+        await alice.send_json_to({"type": "message", "text": "hello"})
         await alice.receive_json_from()
         await self.room.arefresh_from_db()
         self.assertGreater(self.room.last_activity, before)
@@ -105,7 +122,7 @@ class ChatConsumerTests(TestCase):
         await alice.receive_json_from()
         await Room.objects.filter(pk=self.room.pk).aupdate(last_activity=timezone.now() - Room.LIFETIME)
 
-        await alice.send_to(text_data="too late")
+        await alice.send_json_to({"type": "message", "text": "too late"})
         await self.assert_closed(alice, ROOM_GONE)
         await self.assert_closed(await self.join("bob"), ROOM_GONE)
         self.assertEqual(await Message.objects.acount(), 0)
