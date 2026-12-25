@@ -17,10 +17,32 @@
 
         #chat {
             position: relative;
+            isolation: isolate; /* Keeps the background layers below behind the chat */
             min-width: 0;
             min-height: 0;
             display: flex;
             flex-direction: column;
+        }
+
+        /* Doodles behind the messages */
+        #chat::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='410' height='375'%3E%3Cg fill='none' stroke='%23b9a5d0' stroke-opacity='.13' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate%2845 48%29 rotate%28-10%29'%3E%3Cpath d='M-14 18V-4a14 14 0 0 1 28 0v22l-5-5-4 5-5-5-5 5-4-5z'/%3E%3Ccircle cx='-5' cy='-3' r='1.5'/%3E%3Ccircle cx='5' cy='-3' r='1.5'/%3E%3Cpath d='M-3 5q3 3 6 0'/%3E%3C/g%3E%3Cg transform='translate%28142 38%29 rotate%288%29'%3E%3Cpath d='M0-5l-3-5-2 4C-10-12-18-12-24-6c5 0 7 3 7 7 4-2 7-1 9 3 3-2 6 0 8 5 2-5 5-7 8-5 2-4 5-5 9-3 0-4 2-7 7-7C18-12 10-12 5-6l-2-4z'/%3E%3C/g%3E%3Cg transform='translate%28235 58%29 rotate%286%29'%3E%3Cpath d='M-6 20V-2H6v22zM0-2v-4M0-22c5 6 5 8 5 10a5 5 0 0 1-10 0c0-2 0-4 5-10zM-12 20h24M6 4q-3 1-3 5'/%3E%3C/g%3E%3Cg transform='translate%28335 42%29 rotate%28-8%29'%3E%3Cpath d='M-20 0Q0-20 20 0 0 20-20 0z'/%3E%3Ccircle r='7'/%3E%3Cpath d='M0-4v8M-10-11l-4-6M0-14v-7M10-11l4-6'/%3E%3C/g%3E%3Cg transform='translate%2892 130%29 rotate%2814%29'%3E%3Cpath d='M-4-18h8M-3-18v11L-13 10a6 6 0 0 0 5 9H8a6 6 0 0 0 5-9L3-7v-11M-9 4H9'/%3E%3Ccircle cx='-3' cy='11' r='2'/%3E%3Ccircle cx='5' cy='9' r='1'/%3E%3C/g%3E%3Cg transform='translate%28190 138%29 rotate%280%29'%3E%3Cpath d='M8 13A16 16 0 1 1 4-16 13 13 0 0 0 8 13z'/%3E%3Cpath d='M14-10v6M11-7h6'/%3E%3C/g%3E%3Cg transform='translate%28290 140%29 rotate%2810%29'%3E%3Cpath d='M-9 9a15 15 0 1 1 18 0v7H-9zM-3 16v-5M3 16v-5'/%3E%3Ccircle cx='-6' cy='-2' r='3.5'/%3E%3Ccircle cx='6' cy='-2' r='3.5'/%3E%3Cpath d='M0 4l-2 3h4z'/%3E%3C/g%3E%3Cg transform='translate%28375 128%29 rotate%280%29'%3E%3Cpath d='M-16-16H18M-16-16V18M-16-16L12 12M-16-16L18 2M-16-16L2 18M-4-16Q-5-11-7-7-11-5-16-4M8-16Q6-6 1 1-6 6-16 8'/%3E%3C/g%3E%3Cg transform='translate%2842 222%29 rotate%28-6%29'%3E%3Cpath d='M0-10C-26-18-26 18 0 15 26 18 26-18 0-10zM0-10q0-6 5-8M-10-2l3 5h-6zM10-2l3 5H7zM-9 8l4 2 5-2 5 2 4-2'/%3E%3C/g%3E%3Cg transform='translate%28138 232%29 rotate%2835%29'%3E%3Ccircle cy='-11' r='8'/%3E%3Ccircle cy='-11' r='3'/%3E%3Cpath d='M0-3v23M0 13h7v5H0'/%3E%3C/g%3E%3Cg transform='translate%28240 226%29 rotate%28-8%29'%3E%3Cpath d='M-17 1C-17-22 17-22 17 1zM-5 1v15q5 4 10 0V1'/%3E%3Ccircle cx='-6' cy='-7' r='2.5'/%3E%3Ccircle cx='6' cy='-8' r='2'/%3E%3C/g%3E%3Cg transform='translate%28335 222%29 rotate%2828%29'%3E%3Cpath d='M0 22L-4-4h8zM-10-4h20M-2-4v-12h4v12'/%3E%3Ccircle cy='-19' r='3'/%3E%3C/g%3E%3Cg transform='translate%2892 316%29 rotate%28-14%29'%3E%3Cpath d='M0-5l-3-5-2 4C-10-12-18-12-24-6c5 0 7 3 7 7 4-2 7-1 9 3 3-2 6 0 8 5 2-5 5-7 8-5 2-4 5-5 9-3 0-4 2-7 7-7C18-12 10-12 5-6l-2-4z'/%3E%3C/g%3E%3Cg transform='translate%28190 322%29 rotate%2812%29'%3E%3Cpath d='M-14 18V-4a14 14 0 0 1 28 0v22l-5-5-4 5-5-5-5 5-4-5z'/%3E%3Ccircle cx='-5' cy='-3' r='1.5'/%3E%3Ccircle cx='5' cy='-3' r='1.5'/%3E%3Cpath d='M-3 5q3 3 6 0'/%3E%3C/g%3E%3Cg transform='translate%28290 312%29 rotate%2810%29'%3E%3Cpath d='M-20 0Q0-20 20 0 0 20-20 0z'/%3E%3Ccircle r='7'/%3E%3Cpath d='M0-4v8M-10-11l-4-6M0-14v-7M10-11l4-6'/%3E%3C/g%3E%3Cg transform='translate%28375 326%29 rotate%28-8%29'%3E%3Cpath d='M-6 20V-2H6v22zM0-2v-4M0-22c5 6 5 8 5 10a5 5 0 0 1-10 0c0-2 0-4 5-10zM-12 20h24M6 4q-3 1-3 5'/%3E%3C/g%3E%3Ccircle cx='95' cy='75' r='1.5'/%3E%3Cpath d='M188 78v8M184 82h8'/%3E%3Ccircle cx='285' cy='92' r='1.5'/%3E%3Cpath d='M48 136v8M44 140h8'/%3E%3Ccircle cx='140' cy='180' r='1.5'/%3E%3Cpath d='M240 166v8M236 170h8'/%3E%3Ccircle cx='335' cy='172' r='1.5'/%3E%3Cpath d='M90 266v8M86 270h8'/%3E%3Ccircle cx='192' cy='272' r='1.5'/%3E%3Cpath d='M290 264v8M286 268h8'/%3E%3Ccircle cx='385' cy='275' r='1.5'/%3E%3Cpath d='M40 296v8M36 300h8'/%3E%3Ccircle cx='140' cy='345' r='1.5'/%3E%3Cpath d='M245 348v8M241 352h8'/%3E%3Ccircle cx='335' cy='360' r='1.5'/%3E%3Cpath d='M20 91v8M16 95h8'/%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        /* Light from the room's candle, fading as it burns down */
+        #chat::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            opacity: calc(0.15 + 0.85 * var(--glow, 1));
+            background: radial-gradient(ellipse 90% 75% at 0% 0%, rgba(255, 157, 77, 0.2), transparent),
+                        radial-gradient(ellipse 80% 60% at 100% 100%, rgba(140, 84, 190, 0.16), transparent);
         }
 
         /* Header */
@@ -192,6 +214,9 @@
         .notice {
             align-self: center;
             margin-top: 16px;
+            padding: 3px 12px;
+            border-radius: 12px;
+            background-color: var(--shade);
             font-size: 13px;
             color: var(--dust);
         }
@@ -660,6 +685,7 @@
                 candle.style.setProperty('--life', Math.min(1, left / ROOM_LIFETIME));
                 candle.classList.toggle('out', left === 0);
             });
+            $('chat').style.setProperty('--glow', Math.min(1, left / ROOM_LIFETIME));
             $('room-details').textContent = left ? `${roomCode} · ${time} left` : 'Burnt out';
         }
 
