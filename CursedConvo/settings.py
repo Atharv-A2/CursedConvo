@@ -10,22 +10,31 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.1/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+import dj_database_url
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
+# Render sets this on every service. Anywhere else is treated as development.
+PRODUCTION = 'RENDER' in os.environ
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-o9z+kllz4&1is5+%wps^q^l%h2hefb@qsz#e8qxl#)w)!vqjqe'
+DEBUG = not PRODUCTION
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+if PRODUCTION:
+    SECRET_KEY = os.environ['SECRET_KEY']
+    ALLOWED_HOSTS = [os.environ['RENDER_EXTERNAL_HOSTNAME']]
 
-ALLOWED_HOSTS = []
+    # Render handles HTTPS and passes requests on over HTTP
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+else:
+    SECRET_KEY = 'development-only-key-never-used-in-production'
+    ALLOWED_HOSTS = []
 
 
 # Application definition
@@ -83,11 +92,14 @@ WSGI_APPLICATION = 'CursedConvo.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
+# PostgreSQL when DATABASE_URL is set, otherwise a local SQLite file
+
+if PRODUCTION and not os.environ.get('DATABASE_URL'):
+    # SQLite would seem to work, but Render deletes local files on every restart
+    raise RuntimeError('DATABASE_URL is not set')
+
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': dj_database_url.config(default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")
 }
 
 

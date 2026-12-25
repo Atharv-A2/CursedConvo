@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from channels.testing import WebsocketCommunicator
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from CursedConvo.asgi import application
@@ -13,14 +13,17 @@ def expire(room):
     Room.objects.filter(pk=room.pk).update(last_activity=timezone.now() - Room.LIFETIME)
 
 
-class ChatConsumerTests(TestCase):
+# Channels closes database connections between messages, which breaks TestCase
+class ChatConsumerTests(TransactionTestCase):
     def setUp(self):
         online_users.clear()
         self.room = Room.objects.create()
 
     async def join(self, username, query="", room=None):
         code = (room or self.room).code
-        socket = WebsocketCommunicator(application, f"/ws/chat/{code}/{username}/{query}")
+        socket = WebsocketCommunicator(
+            application, f"/ws/chat/{code}/{username}/{query}", [(b"origin", b"http://testserver")]
+        )
         connected, _ = await socket.connect()
         self.assertTrue(connected)
         return socket
@@ -66,6 +69,13 @@ class ChatConsumerTests(TestCase):
             await alice.send_to(text_data=text)
         self.assertTrue(await alice.receive_nothing())
         await alice.disconnect()
+
+    async def test_other_sites_cannot_connect(self):
+        socket = WebsocketCommunicator(
+            application, f"/ws/chat/{self.room.code}/alice/", [(b"origin", b"https://evil.example")]
+        )
+        connected, _ = await socket.connect()
+        self.assertFalse(connected)
 
     async def test_rooms_are_separate(self):
         other = await Room.objects.acreate()

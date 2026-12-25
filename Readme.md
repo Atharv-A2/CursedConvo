@@ -25,7 +25,8 @@ Welcome to **CursedConvo**, a real-time chat application built with **Django**, 
 - **Backend:** Django, Django Channels, Python
 - **Frontend:** HTML, CSS, JavaScript
 - **WebSocket Protocol:** Real-time bidirectional communication(Django ASGI)
-- **Deployment:** Daphne (ASGI server)
+- **Database:** SQLite locally, PostgreSQL in production
+- **Deployment:** Daphne (ASGI server) on Render, with a Neon database
 
 ---
 
@@ -99,6 +100,18 @@ Open your browser and navigate to:
 ```
 http://127.0.0.1:8000/chat/
 ```
+
+---
+
+## **Deployment**
+
+The app runs on [Render](https://render.com) with a [Neon](https://neon.com) PostgreSQL database. `render.yaml` describes the service.
+
+1. Create a Neon project in **AWS Singapore**, the same region as in `render.yaml`, and copy its connection string.
+2. In Render, choose **New > Blueprint**, connect this repository and pick the branch to deploy.
+3. Paste the connection string when asked for `DATABASE_URL`. Render generates `SECRET_KEY` itself.
+
+Run one instance only: online users and live messages are kept in that process's memory.
 
 ---
 

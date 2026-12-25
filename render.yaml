@@ -1,0 +1,14 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: cursedconvo
+    runtime: python
+    plan: free
+    region: singapore # Pick the matching region in Neon
+    buildCommand: pip install -r requirements.txt && python manage.py migrate
+    startCommand: daphne -b 0.0.0.0 -p $PORT CursedConvo.asgi:application
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # Render asks for this: the connection string from Neon
