@@ -2,21 +2,39 @@ from unittest.mock import patch
 
 from channels.testing import WebsocketCommunicator
 from django.test import TestCase
+from django.utils import timezone
 
 from CursedConvo.asgi import application
-from .consumers import HISTORY_SIZE, ChatConsumer, USERNAME_TAKEN, online_users
-from .models import Message
+from .consumers import HISTORY_SIZE, ROOM_GONE, USERNAME_TAKEN, ChatConsumer, online_users
+from .models import Message, Room
+
+
+def expire(room):
+    Room.objects.filter(pk=room.pk).update(last_activity=timezone.now() - Room.LIFETIME)
 
 
 class ChatConsumerTests(TestCase):
     def setUp(self):
         online_users.clear()
+        self.room = Room.objects.create()
 
-    async def join(self, username, query=""):
-        socket = WebsocketCommunicator(application, f"/ws/chat/{username}/{query}")
+    async def join(self, username, query="", room=None):
+        code = (room or self.room).code
+        socket = WebsocketCommunicator(application, f"/ws/chat/{code}/{username}/{query}")
         connected, _ = await socket.connect()
         self.assertTrue(connected)
         return socket
+
+    async def history(self, query="", room=None):
+        socket = await self.join("carol", query, room)
+        joined = await socket.receive_json_from()
+        await socket.disconnect()
+        return joined["messages"]
+
+    async def assert_closed(self, socket, code):
+        closed = await socket.receive_output()
+        self.assertEqual((closed["type"], closed["code"]), ("websocket.close", code))
+        await socket.disconnect()
 
     async def test_message_reaches_everyone(self):
         alice, bob = await self.join("alice"), await self.join("bob")
@@ -30,27 +48,32 @@ class ChatConsumerTests(TestCase):
 
         await alice.disconnect()
         await bob.disconnect()
-        self.assertEqual(online_users, set())
+        self.assertEqual(online_users, {})
+
+    async def test_rooms_are_separate(self):
+        other = await Room.objects.acreate()
+        alice, other_alice = await self.join("alice"), await self.join("alice", room=other)
+        await alice.receive_json_from()
+        await other_alice.receive_json_from()
+
+        await alice.send_to(text_data="secret")
+        await alice.receive_json_from()
+        self.assertTrue(await other_alice.receive_nothing())
+        self.assertEqual(await self.history(room=other), [])
+        self.assertEqual(len(await self.history()), 1)
+
+        await alice.disconnect()
+        await other_alice.disconnect()
 
     async def test_duplicate_is_rejected_without_removing_original(self):
         alice = await self.join("alice")
-        duplicate = await self.join("alice")
-        closed = await duplicate.receive_output()
-        self.assertEqual((closed["type"], closed["code"]), ("websocket.close", USERNAME_TAKEN))
-
-        await duplicate.disconnect()
-        self.assertEqual(online_users, {"alice"})
+        await self.assert_closed(await self.join("alice"), USERNAME_TAKEN)
+        self.assertEqual(online_users, {self.room.code: {"alice"}})
         await alice.disconnect()
-
-    async def history(self, query=""):
-        socket = await self.join("carol", query)
-        joined = await socket.receive_json_from()
-        await socket.disconnect()
-        return joined["messages"]
 
     async def test_history_on_join_and_reconnect(self):
         ids = [
-            (await Message.objects.acreate(sender="alice", content=str(n))).id
+            (await Message.objects.acreate(room=self.room, sender="alice", content=str(n))).id
             for n in range(HISTORY_SIZE + 10)
         ]
         self.assertEqual([m["id"] for m in await self.history()], ids[-HISTORY_SIZE:])
@@ -67,10 +90,53 @@ class ChatConsumerTests(TestCase):
         await alice.disconnect()
         self.assertEqual([m["message"] for m in await self.history()], ["hello"])
 
+    async def test_sending_restarts_the_expiry(self):
+        before = self.room.last_activity
+        alice = await self.join("alice")
+        await alice.receive_json_from()
+        await alice.send_to(text_data="hello")
+        await alice.receive_json_from()
+        await self.room.arefresh_from_db()
+        self.assertGreater(self.room.last_activity, before)
+        await alice.disconnect()
+
+    async def test_expired_room_cannot_be_used(self):
+        alice = await self.join("alice")
+        await alice.receive_json_from()
+        await Room.objects.filter(pk=self.room.pk).aupdate(last_activity=timezone.now() - Room.LIFETIME)
+
+        await alice.send_to(text_data="too late")
+        await self.assert_closed(alice, ROOM_GONE)
+        await self.assert_closed(await self.join("bob"), ROOM_GONE)
+        self.assertEqual(await Message.objects.acount(), 0)
+
     async def test_username_is_freed_after_an_error(self):
         with patch.object(ChatConsumer, "get_history", side_effect=RuntimeError):
-            socket = WebsocketCommunicator(application, "/ws/chat/alice/")
-            await socket.connect()
+            socket = await self.join("alice")
             with self.assertRaises(RuntimeError):
                 await socket.wait()
-        self.assertEqual(online_users, set())
+        self.assertEqual(online_users, {})
+
+
+class RoomViewTests(TestCase):
+    def test_create_opens_a_new_room(self):
+        response = self.client.post("/chat/create/", follow=True)
+        self.assertContains(response, Room.objects.get().name)
+        self.assertEqual(self.client.get("/chat/create/").status_code, 405)
+
+    def test_join_accepts_codes_and_links(self):
+        code = Room.objects.create().code
+        for text in (code, code.upper(), code.replace("-", ""), f" http://testserver/chat/{code}/ "):
+            with self.subTest(text):
+                self.assertRedirects(self.client.get("/chat/join/", {"code": text}), f"/chat/{code}/")
+        self.assertEqual(self.client.get("/chat/join/", {"code": "nope"}).status_code, 400)
+
+    def test_expired_rooms_are_deleted_with_their_messages(self):
+        old, current = Room.objects.create(), Room.objects.create()
+        for room in (old, current):
+            Message.objects.create(room=room, sender="alice", content="hi")
+        expire(old)
+
+        self.assertContains(self.client.get(f"/chat/{old.code}/"), "expired", status_code=404)
+        self.assertEqual(list(Room.objects.all()), [current])
+        self.assertEqual(Message.objects.get().room, current)

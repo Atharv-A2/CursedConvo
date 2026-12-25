@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CursedConvo</title>
+    <link rel="icon" href="https://i.pinimg.com/474x/8a/df/ae/8adfae417bce01d1245128176f80c27f.jpg" sizes="32x32" type="image/x-icon">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            font-family: 'Montserrat', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #0d1117;
+            color: #ffffff;
+        }
+
+        main {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 420px;
+            margin: 20px;
+            padding: 30px;
+            background-color: #2f3136;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        h1 {
+            margin: 0 0 10px;
+        }
+
+        p {
+            color: #c9d1d9;
+            line-height: 1.5;
+            margin: 0 0 20px;
+        }
+
+        .error {
+            color: #ff7b72;
+        }
+
+        button {
+            padding: 12px 20px;
+            background-color: #193097;
+            border: none;
+            border-radius: 8px;
+            color: #ffffff;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #011b94;
+        }
+
+        #create-button {
+            width: 100%;
+        }
+
+        .divider {
+            margin: 20px 0;
+            color: #a0a6ad;
+        }
+
+        #join-form {
+            display: flex;
+            gap: 8px;
+        }
+
+        #join-form input {
+            flex: 1;
+            min-width: 0;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background-color: #40444b;
+            color: #ffffff;
+            font-size: 15px;
+        }
+
+        #join-form input::placeholder {
+            color: #b9bbbe;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>CursedConvo</h1>
+        <p>Create a room, share the link and start chatting. No sign-up. Rooms disappear 24 hours after the last message.</p>
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+        <form action="{% url 'create_room' %}" method="post">
+            {% csrf_token %}
+            <button id="create-button">Create room</button>
+        </form>
+
+        <div class="divider">or join one</div>
+
+        <form id="join-form" action="{% url 'join_room' %}">
+            <input type="text" name="code" placeholder="Room code or invite link" aria-label="Room code or invite link" autocomplete="off" autocapitalize="none" required>
+            <button>Join room</button>
+        </form>
+    </main>
+</body>
+</html>

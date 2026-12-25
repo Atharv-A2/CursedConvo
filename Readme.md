@@ -7,7 +7,9 @@ Welcome to **CursedConvo**, a real-time chat application built with **Django**, 
 ## **Features**
 
 - **Real-Time Chat:** Send and receive messages instantly using WebSockets.
-- **Saved History:** Messages are stored in the database, and the last 50 are shown on joining.
+- **Private Rooms:** Create a room with a random name and share its link or code. No sign-up needed.
+- **24-Hour Expiry:** A room and its messages are deleted 24 hours after the last message.
+- **Saved History:** The last 50 messages in a room are shown on joining.
 - **Online Members List:** View a real-time list of users currently online.
 - **Username Validation:** Prevent duplicate usernames from joining the chat.
 - **Dark Theme:** A clean and modern dark theme with a responsive design for Phones too.
@@ -101,9 +103,10 @@ http://127.0.0.1:8000/chat/
 
 ## **How It Works**
 
-### **1. Join the Chat**
+### **1. Create or Join a Room**
 
-- Enter a unique username to join the chat.
+- Click **Create room**, then **Share link** to invite people. To join one, open its link or enter its code.
+- Enter a username that is unique in that room, or roll a random one.
 - If the username is already taken, you'll be prompted to choose a different one.
 
 ### **2. Send Multiple and Consequent Messages**

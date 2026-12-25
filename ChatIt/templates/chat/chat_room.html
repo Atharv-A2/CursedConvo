@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>CursedConvo</title>
+    <title>{{ room.name }} · CursedConvo</title>
     <link rel="icon" href="https://i.pinimg.com/474x/8a/df/ae/8adfae417bce01d1245128176f80c27f.jpg" sizes="32x32" type="image/x-icon">
     <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- Added for responsiveness -->
     <style>
@@ -216,6 +216,25 @@
             gap: 8px;
         }
 
+        #room-code {
+            font-size: 13px;
+            font-weight: normal;
+            color: #a0a6ad;
+        }
+
+        #share-button {
+            background-color: #193097;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 15px;
+            color: #ffffff;
+            cursor: pointer;
+        }
+
+        #share-button:hover {
+            background-color: #011b94;
+        }
+
         #sidebar-close {
             display: none; /* Only shown on small screens */
             background: none;
@@ -272,6 +291,32 @@
             background-color: #011b94;
         }
 
+        #username-popup #username-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        #username-popup #username-row input {
+            flex: 1;
+            min-width: 0;
+            margin-bottom: 0;
+        }
+
+        #username-popup #username-row button {
+            padding: 10px 12px;
+        }
+
+        #username-popup p {
+            line-height: 1.5;
+        }
+
+        #username-popup a {
+            display: block;
+            margin-top: 15px;
+            color: #a0a6ad;
+        }
+
         #username-popup button:disabled {
             opacity: 0.6;
             cursor: default;
@@ -304,6 +349,8 @@
 
             #chat-header {
                 font-size: 20px;
+                flex-wrap: wrap;
+                gap: 10px;
             }
 
             #chat-log {
@@ -401,19 +448,29 @@
 <body>
     <!-- Username Popup -->
     <div id="username-popup">
-        <h2>Welcome to CursedConvo</h2>
-        <input type="text" id="username-input" placeholder="Enter your username" onkeypress="handleUsernameKeyPress(event)">
+        <h2>{{ room.name }}</h2>
+        <p>Pick a name for this room, or roll a random one.</p>
+        <div id="username-row">
+            <input type="text" id="username-input" placeholder="Enter your username" aria-label="Username" maxlength="30" autocomplete="off" onkeypress="handleUsernameKeyPress(event)">
+            <button onclick="rollUsername()" aria-label="Random name" title="Random name">🎲</button>
+        </div>
         <p id="username-error" role="alert"></p>
         <button id="join-button" onclick="joinChat()">Join Chat</button>
+        <a href="{% url 'home' %}">Create or join a different room</a>
     </div>
 
     <!-- Chat Container -->
     <div id="chat-container">
-        <div id="chat-header">CursedConvo
+        <div id="chat-header">
+            <div>
+                {{ room.name }}
+                <div id="room-code">{{ room.code }}</div>
+            </div>
             <div id="header-buttons">
+                <button id="share-button" onclick="shareRoom()">Share link</button>
                 <button id="sidebar-toggle" onclick="toggleSidebar()">☰ Online</button>
                 <button id="logout-button" onclick="logout()" style="background-color: #ff4d4d; border: none; border-radius: 8px; padding: 10px 20px; color: white; cursor: pointer;">
-                    Logout
+                    Leave
                 </button>
             </div>
         </div>
@@ -434,13 +491,20 @@
         <ul id="online-members-list"></ul>
     </div>
 
+    {{ name_words|json_script:"name-words" }}
     <script>
+        const roomCode = '{{ room.code }}';
+        const nameWords = JSON.parse(document.getElementById('name-words').textContent);
+        const usernameKey = `username-${roomCode}`; // Remembers your name if you refresh
+
         let username = null;
         let socket = null;
         let onlineMembersSocket = null;
         let userColors = {}; // Store each user's random color
 
-        const USERNAME_TAKEN = 4001; // Close code sent by ChatConsumer
+        // Close codes sent by ChatConsumer
+        const USERNAME_TAKEN = 4001;
+        const ROOM_GONE = 4004;
         const GHOST_TIMEOUT = 90000; // How long the server may hold our name after a dropped connection
         const wsBase = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}`;
         let joined = false;         // True once the server has let us in
@@ -470,6 +534,35 @@
             const randomColor = colors[Math.floor(Math.random() * colors.length)];
 
             return randomColor;
+        }
+
+        function rollUsername() {
+            const pick = words => words[Math.floor(Math.random() * words.length)];
+            document.getElementById('username-input').value = pick(nameWords.adjectives) + pick(nameWords.nouns);
+        }
+
+        // Share sheet on phones, otherwise copy the invite link
+        async function shareRoom() {
+            const url = `${window.location.origin}/chat/${roomCode}/`;
+            const button = document.getElementById('share-button');
+
+            if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+                try {
+                    await navigator.share({ title: document.title, url: url });
+                } catch (error) {
+                    // The share sheet was closed without sharing
+                }
+                return;
+            }
+
+            try {
+                await navigator.clipboard.writeText(url);
+                button.textContent = 'Link copied!';
+                setTimeout(function () { button.textContent = 'Share link'; }, 2000);
+            } catch (error) {
+                // Copying is blocked on plain http addresses, so show the link instead
+                prompt('Copy this invite link:', url);
+            }
         }
 
         // Function to join the chat
@@ -502,7 +595,7 @@
 
         function connectChat() {
             const catchUp = joined ? `?after=${lastMessageId}` : '';
-            socket = new WebSocket(`${wsBase}/ws/chat/${encodeURIComponent(username)}/${catchUp}`);
+            socket = new WebSocket(`${wsBase}/ws/chat/${roomCode}/${encodeURIComponent(username)}/${catchUp}`);
 
             socket.onmessage = function (e) {
                 const data = JSON.parse(e.data);
@@ -520,6 +613,11 @@
                     onlineMembersSocket.onclose = null;
                     onlineMembersSocket.close();
                     onlineMembersSocket = null;
+                }
+
+                if (event.code === ROOM_GONE) {
+                    returnToPopup('This room has expired.');
+                    return;
                 }
 
                 const taken = event.code === USERNAME_TAKEN;
@@ -553,6 +651,7 @@
                 lastMessageId = 0;
             }
             joined = true;
+            sessionStorage.setItem(usernameKey, username);
             messages.forEach(addMessage);
             disconnectedAt = null;
             reconnectDelay = 1000;
@@ -615,7 +714,7 @@
         }
 
         function connectOnlineMembers() {
-            onlineMembersSocket = new WebSocket(`${wsBase}/ws/online/`);
+            onlineMembersSocket = new WebSocket(`${wsBase}/ws/online/${roomCode}/`);
 
             onlineMembersSocket.onmessage = function (e) {
                 const userList = document.getElementById('online-members-list');
@@ -661,7 +760,7 @@
             }
         }
 
-        // Logout Function
+        // Leave the room and go back to the start page
         function logout() {
             username = null; // Tells the close handlers not to reconnect
             if (socket) {
@@ -670,14 +769,7 @@
             if (onlineMembersSocket) {
                 onlineMembersSocket.close(); // Close the online members WebSocket connection
             }
-            // Show the username popup again
-            document.getElementById('username-popup').style.display = 'block';
-            document.getElementById('chat-container').style.display = 'none';
-            document.getElementById('online-members-panel').style.display = 'none';
-
-            setTimeout(function() {
-                location.reload();     // Refresh the page after a brief delay of 500ms
-            }, 500);
+            window.location.href = "{% url 'home' %}";
         }
 
         // Function to toggle the sidebar
@@ -685,6 +777,11 @@
             const sidebar = document.getElementById('online-members-panel');
             sidebar.classList.toggle('active');
         }
+
+        // Start with the name used before a refresh, or a random one
+        rollUsername();
+        document.getElementById('username-input').value =
+            sessionStorage.getItem(usernameKey) || document.getElementById('username-input').value;
     </script>
 </body>
 </html>
